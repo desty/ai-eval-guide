@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="guide-version" content="2026.06">
+    <title>AI Eval / Evaluation Pipeline Guide</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+KR:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../common/base.css">
+    <link rel="stylesheet" href="../style.css">
+    <!-- Google Analytics (GA4) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-4L031NBC3Z"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-4L031NBC3Z');
+    </script>
+</head>
+<body>
+    <div class="reading-progress" id="readingProgress"></div>
+
+    <nav class="nav" id="nav">
+        <div class="nav-inner">
+            <a href="#hero" class="nav-logo">
+                <span class="nav-logo-icon">E</span>
+                <span>AI Eval</span>
+            </a>
+            <div class="nav-links" id="navLinks">
+                <a href="#why" class="nav-link">Why eval first</a>
+                <a href="#tiers" class="nav-link">3-tier eval</a>
+                <a href="#judge" class="nav-link">LLM-as-Judge</a>
+                <a href="#tools" class="nav-link">Tooling</a>
+                <a href="#mistakes" class="nav-link">Anti-patterns</a>
+            </div>
+            <a href="../" class="lang-toggle" title="한국어로 보기">KO</a>
+            <button class="nav-toggle" id="navToggle" aria-label="Toggle menu">
+                <span></span><span></span><span></span>
+            </button>
+        </div>
+    </nav>
+
+    <section class="hero" id="hero">
+        <div class="hero-bg">
+            <div class="hero-grid"></div>
+            <div class="hero-glow hero-glow-1"></div>
+            <div class="hero-glow hero-glow-2"></div>
+        </div>
+        <div class="container hero-content">
+            <div class="hero-badge">2026 Practical Guide</div>
+            <h1 class="hero-title">
+                AI Eval<br>
+                <span class="hero-gradient">Evaluation Pipeline Guide</span>
+            </h1>
+            <p class="hero-subtitle">
+                You can't improve what you can't measure<br>
+                Don't build the feature first — build the way to know if it's any good first
+            </p>
+            <div class="hero-stats">
+                <div class="hero-stat">
+                    <span class="hero-stat-number">3</span>
+                    <span class="hero-stat-label">evaluation tiers</span>
+                </div>
+                <div class="hero-stat">
+                    <span class="hero-stat-number">80–90%</span>
+                    <span class="hero-stat-label">LLM-judge agreement with humans</span>
+                </div>
+                <div class="hero-stat">
+                    <span class="hero-stat-number">5</span>
+                    <span class="hero-stat-label">anti-patterns to avoid</span>
+                </div>
+            </div>
+            <div class="hero-actions">
+                <a href="#tiers" class="btn btn-primary">See the 3-tier eval</a>
+                <a href="#why" class="btn btn-secondary">Why eval first</a>
+            </div>
+        </div>
+        <div class="hero-scroll"><div class="hero-scroll-line"></div></div>
+    </section>
+
+    <!-- ===== WHY ===== -->
+    <section class="section" id="why">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-label">Why eval first</span>
+                <h2 class="section-title">Why you build eval first</h2>
+                <p class="section-desc">Improving an LLM with no measurement is steering by feel</p>
+            </div>
+
+            <div class="insight-box">
+                <strong>"You can't improve what you can't measure."</strong> Change a prompt, bump the model, tweak RAG — but if you <strong>don't know whether it got better or worse, you're just rolling dice</strong>. LLM systems have infinite inputs and probabilistic outputs, so eyeballing a few outputs and saying "looks fine" isn't evaluation. So the real first step isn't building the feature — it's <strong>standing up an eval set and a measurement pipeline first</strong>. With eval, a change is provably an improvement or a regression, and only then can you iterate fast.
+            </div>
+
+            <div class="evo-table-wrapper">
+                <table class="evo-table">
+                    <thead>
+                        <tr><th></th><th>Without eval</th><th>Eval first</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>Judging a change</td><td>"Feels better"</td><td class="evo-highlight">A score tells improvement vs. regression</td></tr>
+                        <tr><td>Iteration speed</td><td>A human eyeballs it every time</td><td class="evo-highlight">An automated regression gate, instantly</td></tr>
+                        <tr><td>Deploy safety</td><td>Discovered as an incident in prod</td><td class="evo-highlight">Regressions blocked before deploy</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== 3 TIERS ===== -->
+    <section class="section section-dark" id="tiers">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-label">Architecture</span>
+                <h2 class="section-title">The 3-tier evaluation architecture</h2>
+                <p class="section-desc">Cheap to expensive — each tier filters, and you use less of the higher ones</p>
+            </div>
+
+            <div class="dx-grid">
+                <div class="dx-card">
+                    <div class="dx-header"><div class="dx-number">1</div><div><h3>Automated metrics & benchmarks — cheap and fast</h3><div class="dx-subtitle">Things with rules or a known answer</div></div></div>
+                    <div class="dx-body"><p class="dx-why">Accuracy, regex matching, code execution, retrieval metrics (recall/precision) — anything <strong>scored instantly by machine</strong>. Near-zero cost, so run it on every change in CI. The workhorse of your first regression gate. Limit: only works on tasks with a "fixed answer."</p></div>
+                </div>
+                <div class="dx-card">
+                    <div class="dx-header"><div class="dx-number">2</div><div><h3>LLM-as-Judge — mid cost, broad reach</h3><div class="dx-subtitle">Scoring the things with no single answer</div></div></div>
+                    <div class="dx-body"><p class="dx-why">A model scores things that don't reduce to one answer — summary quality, tone, helpfulness, groundedness — against a rubric. Strong models reach <strong>80–90% agreement with humans</strong> (depends on task and setup). It fills the gap automated metrics can't, but it's biased — see the LLM-as-Judge section.</p></div>
+                </div>
+                <div class="dx-card">
+                    <div class="dx-header"><div class="dx-number">3</div><div><h3>Human evaluation — expensive and slow, but the anchor</h3><div class="dx-subtitle">Ground truth</div></div></div>
+                    <div class="dx-body"><p class="dx-why">Judgment from experts and real users. It's the most expensive and slowest, so <strong>spend it sparingly</strong> — building the gold set, calibrating the judge (checking it agrees with humans), quarterly quality reviews. To trust tiers 1 and 2, you ultimately anchor here.</p></div>
+                </div>
+            </div>
+
+            <div class="insight-box">
+                The point is a <strong>pyramid</strong> — the cheap, fast automated metrics (1) the most, LLM-judge (2) in the middle, humans (3) the least. Higher is more accurate but costlier, so only escalate what the lower tier filtered. And periodically calibrate the judge (2) with humans (3) to keep it trustworthy.
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== LLM AS JUDGE ===== -->
+    <section class="section" id="judge">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-label">Deep dive</span>
+                <h2 class="section-title">LLM-as-Judge — powerful, but biased</h2>
+                <p class="section-desc">Use it knowing it tends to overstate its own accuracy</p>
+            </div>
+
+            <div class="evo-table-wrapper">
+                <table class="evo-table">
+                    <thead>
+                        <tr><th>Bias</th><th>Symptom</th><th>Mitigation</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>Position bias</strong></td><td>When comparing two answers, the verdict shifts with front/back placement (reported around 10–15%)</td><td class="evo-highlight">Score twice with order swapped and average · allow ties</td></tr>
+                        <tr><td><strong>Verbosity bias</strong></td><td>Scores long, wordy answers higher</td><td class="evo-highlight">Control for length or require conciseness in the rubric</td></tr>
+                        <tr><td><strong>Self-preference</strong></td><td>Prefers answers written by same-family models</td><td class="evo-highlight">Separate judge from generator · cross-validate</td></tr>
+                        <tr><td><strong>Overconfidence</strong></td><td>High-confidence scores even on wrong answers</td><td class="evo-highlight">Measure judge accuracy against a human gold set first</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="dx-grid">
+                <div class="dx-card">
+                    <div class="dx-header"><div class="dx-number">✓</div><div><h3>How to use it well</h3><div class="dx-subtitle">The judge is itself something to evaluate</div></div></div>
+                    <div class="dx-body"><p class="dx-why"><strong>① A clear rubric</strong> — not "good/bad" but concrete scoring criteria. <strong>② CoT + rationale</strong> — make it write the reasoning, not just the score, for more consistency. <strong>③ Pairwise comparison over absolute scoring</strong> is generally more stable. <strong>④ Validate the judge itself against a gold set</strong> — know numerically "how well the judge agrees with humans" before you start. Without that, there's no basis to trust its scores.</p></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== TOOLS ===== -->
+    <section class="section section-dark" id="tools">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-label">Tooling</span>
+                <h2 class="section-title">The tooling landscape</h2>
+                <p class="section-desc">You don't have to build it all — pick by role</p>
+            </div>
+
+            <div class="evo-table-wrapper">
+                <table class="evo-table">
+                    <thead>
+                        <tr><th>Tool</th><th>Strength</th><th>Mainly used for</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>DeepEval</strong></td><td>pytest-style LLM unit tests</td><td class="evo-highlight">Eval as code in a CI regression gate</td></tr>
+                        <tr><td><strong>Ragas</strong></td><td>RAG-specific metrics (faithfulness, context recall, etc.)</td><td class="evo-highlight">Retrieval and groundedness evaluation</td></tr>
+                        <tr><td><strong>Langfuse</strong></td><td>Observability (traces) + evaluation</td><td class="evo-highlight">Evaluating on top of production logs</td></tr>
+                        <tr><td><strong>Phoenix (Arize)</strong></td><td>Hallucination and drift tracking</td><td class="evo-highlight">Production monitoring and root-cause analysis</td></tr>
+                        <tr><td><strong>Braintrust</strong></td><td>Eval + experiment logging/comparison</td><td class="evo-highlight">A/B comparing prompts and models</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="dx-why" style="max-width:860px;margin:16px auto 0;text-align:center;color:var(--text-muted);font-size:0.85rem;">* The tooling landscape moves fast (June 2026 snapshot). Choosing by role (testing, RAG, observability, experiments) outlasts any tool name.</p>
+        </div>
+    </section>
+
+    <!-- ===== MISTAKES ===== -->
+    <section class="section" id="mistakes">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-label">Anti-patterns</span>
+                <h2 class="section-title">5 Common Anti-patterns</h2>
+                <p class="section-desc">Ways to reach a wrong conclusion even while evaluating</p>
+            </div>
+
+            <div class="symptom-grid">
+                <div class="symptom-card">
+                    <div class="symptom-header"><div class="symptom-icon">!</div><h4>Build the feature first, eval later</h4></div>
+                    <p>Develop for weeks with no measurement, then have no basis to judge whether it improved — so you decide by feel.</p>
+                    <div class="symptom-fix">→ A small eval set first. Improvement starts only once you can measure.</div>
+                </div>
+                <div class="symptom-card">
+                    <div class="symptom-header"><div class="symptom-icon">!</div><h4>Trusting judge scores unvalidated</h4></div>
+                    <p>Taking the LLM-judge's score as truth. You've never measured how well the judge agrees with humans.</p>
+                    <div class="symptom-fix">→ Measure judge accuracy against a human gold set first, and recalibrate periodically.</div>
+                </div>
+                <div class="symptom-card">
+                    <div class="symptom-header"><div class="symptom-icon">!</div><h4>Ignoring position/verbosity bias</h4></div>
+                    <p>Pairwise results flip just by swapping order, yet you score in one direction only.</p>
+                    <div class="symptom-fix">→ Average over swapped order, control length, require conciseness in the rubric.</div>
+                </div>
+                <div class="symptom-card">
+                    <div class="symptom-header"><div class="symptom-icon">!</div><h4>Resting on benchmark scores</h4></div>
+                    <p>Assuming a high public-benchmark score means it'll be good on your domain too.</p>
+                    <div class="symptom-fix">→ Your own eval set, built from your data and tasks, is the real yardstick.</div>
+                </div>
+                <div class="symptom-card">
+                    <div class="symptom-header"><div class="symptom-icon">!</div><h4>Build the eval set once and forget it</h4></div>
+                    <p>The initial gold set drifts away from real traffic distribution and never gets updated (data drift).</p>
+                    <div class="symptom-fix">→ Keep it alive by periodically absorbing production failures into the eval set.</div>
+                </div>
+            </div>
+
+            <div class="insight-box">
+                Evaluation is the <strong>instrument panel that drives the "outer loop"</strong> of an AI system. The more you automate generation, retrieval, and agents, the more the quality of the eval gate determines whether you can trust that automation. An eval isn't a one-time deliverable — it's a living asset that grows by continually absorbing production failures.
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-main">
+                    <div class="footer-logo">
+                        <span class="nav-logo-icon">E</span>
+                        <span>AI Eval Guide</span>
+                    </div>
+                    <p>You can't improve what you can't measure. Stand up evaluation before features.</p>
+                </div>
+                <div class="footer-links">
+                    <h4>Related</h4>
+                    <ul>
+                        <li><a href="https://desty.github.io/ai-code-review-guide/en/" target="_blank">AI Code Review Guide</a></li>
+                        <li><a href="https://desty.github.io/rag-guide/en/" target="_blank">Complete RAG Guide</a></li>
+                        <li><a href="https://desty.github.io/study/ai-assistant-engineering/" target="_blank">Study: AI Assistant Engineering (Part 4, Eval)</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4>References</h4>
+                    <ul>
+                        <li><a href="https://www.evidentlyai.com/llm-guide/llm-as-a-judge" target="_blank">Evidently, LLM-as-a-Judge</a></li>
+                        <li><a href="https://langfuse.com/docs/evaluation/evaluation-methods/llm-as-a-judge" target="_blank">Langfuse, LLM-as-a-Judge</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4>Links</h4>
+                    <ul>
+                        <li><a href="https://desty.github.io/blog/" target="_blank">Blog</a></li>
+                        <li><a href="https://www.linkedin.com/in/desty" target="_blank">LinkedIn</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>Built by <a href="https://desty.github.io/">desty</a>. Last updated: 2026-06-20.</p>
+                <span class="footer-version">v2026.06</span>
+            </div>
+        </div>
+    </footer>
+
+    <script src="../common/base.js"></script>
+</body>
+</html>
