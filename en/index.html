@@ -64,8 +64,8 @@
                     <span class="hero-stat-label">evaluation tiers</span>
                 </div>
                 <div class="hero-stat">
-                    <span class="hero-stat-number">80–90%</span>
-                    <span class="hero-stat-label">LLM-judge agreement with humans</span>
+                    <span class="hero-stat-number">Task-specific</span>
+                    <span class="hero-stat-label">Calibrate judge agreement with humans</span>
                 </div>
                 <div class="hero-stat">
                     <span class="hero-stat-number">5</span>
@@ -124,7 +124,7 @@
                 </div>
                 <div class="dx-card">
                     <div class="dx-header"><div class="dx-number">2</div><div><h3>LLM-as-Judge — mid cost, broad reach</h3><div class="dx-subtitle">Scoring the things with no single answer</div></div></div>
-                    <div class="dx-body"><p class="dx-why">A model scores things that don't reduce to one answer — summary quality, tone, helpfulness, groundedness — against a rubric. Strong models reach <strong>80–90% agreement with humans</strong> (depends on task and setup). It fills the gap automated metrics can't, but it's biased — see the LLM-as-Judge section.</p></div>
+                    <div class="dx-body"><p class="dx-why">A model scores things that don't reduce to one answer — summary quality, tone, helpfulness, groundedness — against a rubric. Some setups, including the <a href="https://arxiv.org/abs/2306.05685" target="_blank">MT-Bench study</a>, report high agreement, but it varies with task, rubric, and judge. Calibrate it against a human gold set.</p></div>
                 </div>
                 <div class="dx-card">
                     <div class="dx-header"><div class="dx-number">3</div><div><h3>Human evaluation — expensive and slow, but the anchor</h3><div class="dx-subtitle">Ground truth</div></div></div>
@@ -153,7 +153,7 @@
                         <tr><th>Bias</th><th>Symptom</th><th>Mitigation</th></tr>
                     </thead>
                     <tbody>
-                        <tr><td><strong>Position bias</strong></td><td>When comparing two answers, the verdict shifts with front/back placement (reported around 10–15%)</td><td class="evo-highlight">Score twice with order swapped and average · allow ties</td></tr>
+                        <tr><td><strong>Position bias</strong></td><td>When comparing two answers, the verdict can shift with front/back placement</td><td class="evo-highlight">Score twice with order swapped and average · allow ties</td></tr>
                         <tr><td><strong>Verbosity bias</strong></td><td>Scores long, wordy answers higher</td><td class="evo-highlight">Control for length or require conciseness in the rubric</td></tr>
                         <tr><td><strong>Self-preference</strong></td><td>Prefers answers written by same-family models</td><td class="evo-highlight">Separate judge from generator · cross-validate</td></tr>
                         <tr><td><strong>Overconfidence</strong></td><td>High-confidence scores even on wrong answers</td><td class="evo-highlight">Measure judge accuracy against a human gold set first</td></tr>
@@ -262,6 +262,7 @@
                 <div class="footer-links">
                     <h4>References</h4>
                     <ul>
+                        <li><a href="https://arxiv.org/abs/2306.05685" target="_blank">Zheng et al., Judging LLM-as-a-Judge</a></li>
                         <li><a href="https://www.evidentlyai.com/llm-guide/llm-as-a-judge" target="_blank">Evidently, LLM-as-a-Judge</a></li>
                         <li><a href="https://langfuse.com/docs/evaluation/evaluation-methods/llm-as-a-judge" target="_blank">Langfuse, LLM-as-a-Judge</a></li>
                     </ul>
